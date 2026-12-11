@@ -24,6 +24,7 @@ Contents:
 10. [Compact approximations of the table](#10-compact-approximations-of-the-table)
 11. [Open questions](#11-open-questions)
 12. [Relation to the vendors' descriptions](#12-relation-to-the-vendors-descriptions)
+13. [Dithering your own pictures](#13-dithering-your-own-pictures)
 
 ## 1. Inks and input
 
@@ -83,6 +84,22 @@ six pure colours is displayed unchanged, pixel for pixel.
 The pass-through is exact-match only: (254, 255, 0) or (255, 255, 1) are
 not pure, and go through the dithering (they happen to come out 100 %
 yellow anyway, see [§5](#near-the-pure-inks)).
+
+**Interpretation.** The panel takes a single kind of input, so the
+pass-through is presumably what lets an already dithered picture survive
+it: with error diffused in colour space against the inks' real colours,
+which are far from the nominal ones, a pure pixel would otherwise leave a
+residual and the picture would be dithered again. The window of solid
+yellow ([§5](#near-the-pure-inks)) looks like the same accommodation for
+colours a few levels off: the table's regular rule lightens near-yellows
+with white, and would make pure yellow pale and grainy. Both also keep
+pure-colour text and lines clean next to a photo. A photo inherits them
+anyway: residual is dropped at every pixel that happens to be exactly
+pure, and near-yellows jump between about 68 % and 100 % yellow over one
+level of red. The solid zones around black, red, green and blue are a
+different matter: they follow the edge of the inks' gamut far beyond 16
+levels (red stays 100 % up to (255, 56, 0)), so they come from clipping
+colours the inks cannot reach, not from a special case.
 
 ## 3. Scan order
 
@@ -292,6 +309,11 @@ pictures very closely by eye. It differs on one-pixel detail, where the
 panel's colour diffusion (see [§4](#4-error-diffusion-what-is-known))
 places dots differently; it is not pixel-exact, since the panel's
 perturbation is unknown.
+
+The ink proportions hold on photos too, within about 0.2–1.4 points per
+ink. The dot placement does not: only about 41–45 % of the model's dots
+match the panel's, and shown on the panel in blind viewing, the model's
+output looks grainier than the panel's own dither.
 
 ### Steps
 
@@ -520,3 +542,190 @@ like independent sampling of each pixel.
 
 Samsung's illustration in that article gives, for a pink, W 63, R 27,
 Y 6, B 2, K 2, G 0.
+
+## 13. Dithering your own pictures
+
+A picture at the panel's exact size made only of the six pure colours is
+shown unchanged ([§2](#2-pure-colours-pass-through)), so a picture can be
+dithered on a computer and sent as pure colours. The algorithm below
+does that. It is not the panel's algorithm: it has none of its special
+cases (no pass-through, no plateaus, no window of solid yellow), and it
+diffuses a colour error against the inks' real colours.
+
+### Inks
+
+The ink colours $P_k$ are in linear RGB, relative to the white ink,
+measured from one RAW photo of flat patches:
+
+| ink | $P_k$ |
+|---|---|
+| K black | (0.104, 0.096, 0.157) |
+| W white | (1, 1, 1) |
+| Y yellow | (1.075, 0.954, 0.113) |
+| R red | (0.536, 0.150, 0.153) |
+| B blue | (0.147, 0.251, 0.709) |
+| G green | (0.276, 0.375, 0.349) |
+
+They depend on the panel and on the light. The black, as measured under
+this light, likely includes stray light.
+
+### Wanted colour
+
+Let $x$ be the input colour in linear light (sRGB with its transfer curve
+removed), and $Y(c) = 0.2126\, c_r + 0.7152\, c_g + 0.0722\, c_b$ the
+luminance of a colour $c$. With $Y_W = Y(P_W)$ the white ink's luminance
+($Y_W = 1$ with the inks above, which are relative to white), lightness is
+measured as
+
+```math
+\ell(c) = \left(\frac{Y(c)}{Y_W}\right)^p, \qquad p = \frac{1}{1.3},
+```
+
+that is, luminance with a gamma of 1.3. The exponent is fitted to the
+panel: with it, the targets of three photos have the same mean luminance
+as with the panel's own table. The two usual choices do worse on the
+panel: linear light ($p = 1$) looks darker than the panel's own dither,
+and CIE lightness ($p \approx 1/3$) lighter and flatter. A gamma of about
+1.3 is also the usual end-to-end rendering gamma of displays, which
+compensates for a screen darker than the original scene; that may be what
+the panel's table aims for.
+
+The input's lightness, bent by a shadow toe, is mapped onto the range the
+inks can show, from black ink to white ink:
+
+```math
+\ell' = \frac{(1 + c)\, \ell(x)^2}{\ell(x) + c}, \qquad c = 0.05, \qquad
+\ell_\mathrm{out} = \ell_K + (1 - \ell_K)\, \ell', \qquad Y_\mathrm{out} = Y_W\, \ell_\mathrm{out}^{1/p},
+```
+
+where $\ell_K = \ell(P_K)$ is the black ink's lightness. The toe leaves
+black with zero slope, $\ell' \approx \ell^2 / c$, and joins
+$\ell' \approx \ell$ higher up, with white unchanged. The darkest greys
+thus stay close to solid black ink, as on the panel: flat greys 16, 32
+and 48 get 99, 95 and 88 % black dots (the panel's table: 100, 97 and
+86 %), where a straight line gives 95, 88 and 79 %. Faint strokes on a
+near-black background then show as a few dots on clean black instead of
+among scattered coloured dots. $c$ is fitted to those dark greys.
+
+The wanted colour keeps the input's proportions between the black and
+white inks, scaled to that luminance:
+
+```math
+v = P_K + g\, (P_W - P_K) \odot x, \qquad g = \frac{Y_\mathrm{out} - Y(P_K)}{Y\big((P_W - P_K) \odot x\big)},
+```
+
+where $\odot$ is the per-channel product. At $x = 0$ the formula reads
+0/0; its limit is $P_K$.
+
+### Target
+
+The target is the mix of inks closest to $v$:
+
+```math
+s = \arg\min_{s \ge 0,\ \sum_k s_k = 1} \Big\lVert \sum_k s_k P_k - v \Big\rVert^2,
+```
+
+a non-negative least-squares problem, and the target colour is
+$t = \sum_k s_k P_k$. Black and white give their own ink exactly. Pure
+red, yellow and green do not give a single ink: step 1 maps them to
+colours the inks cannot make, whose nearest mix lies on an edge of the
+inks' range (pure red gives 75 % red ink and 25 % yellow), so a hue ramp
+passes through them without flat bands. Pure blue does not: sRGB blue
+lies far beyond the blue ink, which is darker and greener, and the blues
+from about 225° to 255° of hue all have the blue ink itself as nearest
+mix, a solid band narrower than the panel's. Projecting towards grey
+instead removes the band but bleaches bright colours (pure yellow comes
+out mostly white), so the nearest point is kept. The map from $x$ to
+$t$ is continuous and depends on the input colour only, so it can be
+computed once on a grid of colours and interpolated, like the panel's
+table.
+
+### Dither
+
+Floyd–Steinberg (weights 7, 3, 5 and 1 sixteenths, as in
+[§7](#7-a-reference-algorithm)), in the panel's native raster order: a
+portrait picture is first turned a quarter-turn anticlockwise into the
+native frame ([§3](#3-scan-order)), and turned back at the end. At each
+pixel, with $e$ the error received from earlier pixels:
+
+```math
+w = \mathrm{clip}(t + e,\ -0.3,\ 1.4)
+```
+
+per channel, and the ink is
+
+```math
+k^* = \arg\min_k \big\lVert D\,\big(w + a\, n(x, y) - P_k\big) \big\rVert^2, \qquad a = 0.1,
+```
+
+with
+
+```math
+D = \begin{pmatrix} 2 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{pmatrix} \begin{pmatrix} 0.2126 & 0.7152 & 0.0722 \\ 1 & -1 & 0 \\ \tfrac12 & \tfrac12 & -1 \end{pmatrix}:
+```
+
+an opponent space (luminance, red–green, yellow–blue) in which lightness
+counts twice as much as colour. $n(x, y)$ is a fixed jitter, one value
+per channel, read from three 64 × 64 blue-noise tiles (white noise,
+high-pass filtered, mapped to a uniform distribution over
+$[-\tfrac12, \tfrac12]$) by pixel position, so the result is
+deterministic. The error passed on is $w - P_{k^*}$, without the jitter;
+error leaving the frame is dropped.
+
+Send the chosen inks as the pure colours, at the panel's exact size.
+
+### Constants
+
+- **Measured:** the ink colours and the scan order.
+- **Standard:** the sRGB transfer curve, the Rec. 709 luminance weights
+  and Floyd–Steinberg's weights.
+- **Fitted to the panel's table:** the exponent $p$ and the toe $c$,
+  then confirmed by eye on the panel.
+- **Tuned by eye** on the panel: the lightness weight 2 and the jitter
+  amplitude $a$.
+- **Chosen, not varied:** the clip bounds.
+
+### Results
+
+Blind A/B comparisons on the panel, by one observer, judged on overall
+preference (grain, contrast, gradients, faithfulness to the original):
+
+- **Hue ramps** (yellow, red, magenta, blue, cyan, green): this algorithm
+  is smoother. The panel shows flat bands near red, blue and green; this
+  algorithm only a narrower one at blue.
+- **Ordinary photos:** mostly level. With the shadow toe, a mountain
+  landscape was preferred to the panel's own dither, and the toe was
+  preferred to a straight lightness line on a dark photo. The panel still
+  shows faint dark detail (grey strokes on a near-black background)
+  better, against every variant tried.
+
+![A saturated hue ramp dithered by the model of the panel (top) and by this algorithm (bottom)](figures/ramp-compare.png)
+
+*A saturated hue ramp, from yellow through red, magenta, blue, cyan and
+green back to yellow, 720 × 96 pixels enlarged twice, drawn in the
+inks' measured colours, brightened as in the README's examples. Top: the
+reference model of [§7](#7-a-reference-algorithm) with the panel's table
+and pass-through, a simulation, not a photo of the panel; its flat bands
+of red, blue and green come from the table's plateaus and the
+pass-through, which the model reproduces. Bottom: this algorithm.*
+
+Variants that did not do better:
+
+- colour error diffusion with a larger jitter (0.2–0.35);
+- edge-enhanced threshold modulation (Eschbach);
+- barycentric thresholding within a Delaunay split of the inks
+  (E Ink US 11,265,443), which produced runaway streaks;
+- choosing the ink within one tetrahedron of inks, as in MBVQ.
+
+References:
+
+- E Ink, [US 11,265,443](https://patents.google.com/patent/US11265443):
+  barycentric thresholding;
+- E Ink, [US 12,249,291](https://patents.google.com/patent/US12249291):
+  blooming;
+- Eschbach, [US 5,045,952](https://patents.google.com/patent/US5045952):
+  edge-enhanced error diffusion.
+
+For photos, the panel's own dither is as good or better: send them as
+they are. For gradients and flat colour art, dithering with this
+algorithm avoids the panel's bands.

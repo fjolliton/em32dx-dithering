@@ -86,7 +86,8 @@ The result is deterministic: the same picture always gives the same dots.
 
 - [ALGORITHM.md](ALGORITHM.md): the full technical description, what is
   measured and what is modelled, a reference algorithm that reproduces
-  the panel closely, accuracy figures and open questions.
+  the panel closely, accuracy figures, open questions, and an algorithm
+  for dithering your own pictures.
 - [lut/](lut/): the measured colour-to-ink-share table (22 × 22 × 22
   nodes over sRGB), its format, and a small Python lookup.
 - [lut/em32dx-measured-counts.csv](lut/em32dx-measured-counts.csv): the
@@ -105,9 +106,10 @@ colours near the pure inks. The table was fitted to those counts.
 
 ## Practical advice
 
-- **Send pictures as they are.** The panel's own dithering is the best
-  option: none of the pre-dithering methods tried, error diffusion
-  variants and direct binary search included, looked better on the panel.
+- **Send photos as they are.** For photos the panel's own dithering is
+  the best option: none of the pre-dithering methods tried, error
+  diffusion variants and direct binary search included, looked better on
+  the panel. Saturated gradients are the exception (see below).
 - **Use the table for preview** ([why](#why-it-is-worth-knowing)): run
   the reference algorithm with the table on a computer to see roughly
   what the panel will show, which colours turn grainy and which ones it
@@ -115,6 +117,15 @@ colours near the pure inks. The table was fitted to those counts.
 - An image at the panel's exact resolution (1440 × 2560 or 2560 × 1440)
   made only of the six pure colours is shown pixel for pixel, so you can
   also dither yourself when you need full control.
+- **Saturated gradients show flat bands.** Colours beyond what the inks
+  can show are clipped to the edge of their range, so a gradient from
+  yellow to red ends in a wide band of solid red, and red to green in
+  solid red and solid green. For graphics where that matters, dither
+  yourself with a gamut compression (mapping the whole colour range
+  smoothly into the inks' range) and send pure colours.
+  [ALGORITHM.md](ALGORITHM.md#13-dithering-your-own-pictures) describes
+  such an algorithm: on the panel, its gradients are smoother than the
+  panel's own, while photos are best sent as they are.
 
 ## Disclaimer
 
