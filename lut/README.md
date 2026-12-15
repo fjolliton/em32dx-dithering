@@ -1,9 +1,10 @@
 # EM32DX ink-share table
 
 `em32dx-ink-shares.csv` gives, for every sRGB colour, the share of each
-of the six inks the Samsung EM32DX uses over a flat area of that colour
-(Samsung's "probability map"). See [../ALGORITHM.md](../ALGORITHM.md)
-for how it is used.
+of the six inks the Samsung EM32DX uses over a flat area of that colour,
+as measured on the panel. It is a measurement of the panel's output, not
+the table the panel dithers with (Samsung's logits table, not reproduced
+here): see [../ALGORITHM.md](../ALGORITHM.md#10-ink-mixes-of-flat-areas).
 
 ## Format
 
@@ -48,11 +49,12 @@ channels, of $t$ where $d = 1$ and $1 - t$ where $d = 0$. The result is
 non-negative and sums to 1. Interpolation is on 8-bit sRGB values, not
 in linear light.
 
-**Exact pure colours are not looked up:** a pixel that is exactly
-`#000000`, `#FFFFFF`, `#FFFF00`, `#FF0000`, `#0000FF` or `#00FF00` is
-shown in that ink by the panel and takes no part in the dithering. The
-table still holds those corners (100 % of the ink), but near-pure
-colours such as (255, 255, 254) go through the table.
+**Pure colours:** a flat area of exactly `#000000`, `#FFFFFF`,
+`#FFFF00`, `#FF0000`, `#0000FF` or `#00FF00` is solid ink on the panel,
+and the table holds those corners as 100 % of the ink. Black, white,
+yellow and green pixels keep their ink whatever is around them; red and
+blue ones are dithered and can change next to other colours (see
+[../ALGORITHM.md](../ALGORITHM.md#4-pure-colours)).
 
 [`lookup.py`](lookup.py) does exactly this, with the Python standard library only:
 
@@ -83,7 +85,9 @@ Held-out accuracy (RMS per ink and colour, percentage points):
 | large flat patches (about 10,000 dots each) | 0.25 % | |
 
 The table is at the sampling floor: it is about as accurate as the
-measurements allow. All data come from one panel; other units or
+measurements allow. All data come from one panel; a second panel
+with the same firmware dithers identically, dot for dot (see
+[../ALGORITHM.md](../ALGORITHM.md#8-how-it-was-identified)); other
 firmware versions were not checked.
 
 ## Raw measurements
@@ -99,9 +103,9 @@ measured square, 7,871 rows:
 | `set` | `lattice17` (4,907 colours of the even 17³ lattice, at $\mathrm{round}(255\,i/16)$) or `nearpure` (2,964 colours within 16 levels of a pure ink) |
 
 Each square is a flat 23 × 23 area, counted over its inner 17 × 17
-dots. Squares are separated by lines of pure colour, which the panel
-draws as is, so each square is dithered independently of its
-neighbours.
+dots. Squares are separated by black lines, which the panel draws as
+they are and which stop the diffused error, so each square is dithered
+independently of its neighbours.
 
 The table is a smoothed fit to these counts plus the earlier
 hand-photographed cards, so at some colours it sits a few points off

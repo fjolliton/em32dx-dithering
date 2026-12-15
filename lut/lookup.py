@@ -3,8 +3,8 @@
     python3 lookup.py R G B [R G B ...]
 
 prints the six ink shares (K W Y R B G) of each 8-bit sRGB colour, by
-trilinear interpolation in em32dx-ink-shares.csv. The six pure colours are
-shown as is by the panel and need no lookup; the table holds them anyway.
+trilinear interpolation in em32dx-ink-shares.csv. Flat areas of the six
+pure colours are solid and need no lookup; the table holds them anyway.
 
 For example, `python3 lookup.py 128 128 128 0 255 255` prints mid-grey
 and cyan. This is an example of the lookup, written for clarity, not speed.
