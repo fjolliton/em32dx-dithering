@@ -1,0 +1,4 @@
+__pycache__/
+ink-table.npy
+blue-noise.npy
+*.npz
